@@ -18,7 +18,7 @@ body{font-family:Arial;margin:0;background:#f3f4f6;color:#111}header{background:
 <div id="liste"></div></div>
 
 <script>
-const sb=supabase.createClient("https://mncdngszvuxkmgcnbqhs.supabase.co","sb_publishable_wA-lE_KnijyhDIi3wDrOcg_k0xhhGF1");
+const sb=supabase.createClient("https://mncdngszvuxkmgcnbqhs.supabase.co","sb_publishable_wA-lE_KnijyhDIi3wDr0cg_kOxhhGFl");
 let docs=[],corbeille=false,moi=null,favoris=JSON.parse(localStorage.getItem("fav")||"[]");
 function montrerPin(){authbox.style.display="none";app.style.display="none";pinbox.style.display="block";pin.value="";
 pinmsg.textContent=localStorage.getItem("pin_"+moi.id)?"Entre ton code secret.":"Choisis ton code secret (4 chiffres ou plus), puis touche Ouvrir. Retiens-le bien !"}
