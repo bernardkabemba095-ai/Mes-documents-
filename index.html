@@ -9,25 +9,27 @@ input{background:#222;color:#fff}button{background:#22c55e;color:#fff;font-weigh
 .infos{flex:1;min-width:0}.nom{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .detail{color:#999;font-size:13px;margin-top:4px}
 .etoile,.points{background:none;width:auto;padding:8px;font-size:20px;color:#888}
-.etoile.on{color:#facc15}
-.barre{display:flex;gap:8px}.barre button{flex:1}
+.etoile.on{color:#facc15}.barre{display:flex;gap:8px}.barre button{flex:1}
 </style></head><body>
 <h2>📁 Mes Documents</h2>
-<div id="auth"><input id="email" type="email" placeholder="Email"><input id="pass" type="password" placeholder="Mot de passe"><button onclick="inscrire()">Créer un compte</button><button class="gris" onclick="connecter()">Se connecter</button><p id="msg"></p></div>
-<div id="pinbox" style="display:none"><h3>🔐 Code secret</h3><p id="pinmsg"></p><input id="pin" type="password" inputmode="numeric" placeholder="Ton code secret"><button onclick="validerPin()">Ouvrir</button></div>
+<div id="pinbox"><h3>🔐 Code secret</h3><p id="pinmsg"></p><input id="pin" type="password" inputmode="numeric" placeholder="Ton code secret"><button onclick="validerPin()">Ouvrir</button></div>
 <div id="app" style="display:none">
 <input id="recherche" placeholder="🔍 Rechercher un document" oninput="afficher()">
 <div class="barre"><button class="gris" onclick="charger(false)">📂 Documents</button><button class="gris" onclick="charger(true)">🗑️ Corbeille</button></div>
 <input id="dossier" placeholder="Dossier (ex: Travail)"><input id="fichier" type="file">
 <button onclick="envoyer()">➕ Ajouter le document</button>
 <div id="liste"></div>
-<button class="rouge" onclick="sortir()">Se déconnecter</button></div>
+<button class="gris" onclick="location.reload()">🔒 Verrouiller</button></div>
 <script>
 const sb=supabase.createClient("https://mncdngszvuxkmgcnbqhs.supabase.co","sb_publishable_wA-lE_KnijyhDIi3wDr0cg_kOxhhGFl");
 let docs=[],corbeille=false,favoris=JSON.parse(localStorage.getItem("fav")||"[]");
-async function inscrire(){let{error}=await sb.auth.signUp({email:email.value,password:pass.value});msg.textContent=error?error.message:"Compte créé, connecte-toi."}
-async function connecter(){let{error}=await sb.auth.signInWithPassword({email:email.value,password:pass.value});if(error)msg.textContent=error.message;else montrer()}
-async function sortir(){await sb.auth.signOut();location.reload()}
-async function montrer(){let{data}=await sb.auth.getUser();if(!data.user)return;auth.style.display="none";pinbox.style.display="block";pinmsg.textContent=localStorage.getItem("pin")?"Entre ton code secret.":"Choisis ton code secret (4 chiffres ou plus), puis touche Ouvrir."}
-function validerPin(){let p=localStorage.getItem("pin");if(!p){if(pin.value.length<4)return alert("Code trop court");localStorage.setItem("pin",pin.value)}else if(pin.value!==p)return alert("Code secret incorrect ❌");pinbox.style.display="none";app.style.display="block";charger(false)}
-async function envoyer(){let f=fichier.files[0];if(!
+pinmsg.textContent=localStorage.getItem("pin")?"Entre ton code secret.":"Choisis ton code secret (4 chiffres ou plus), puis touche Ouvrir. Retiens-le bien !";
+function validerPin(){let p=localStorage.getItem("pin");if(!p){if(pin.value.length<4)return alert("Code trop court, 4 chiffres minimum");localStorage.setItem("pin",pin.value)}else if(pin.value!==p)return alert("Code secret incorrect ❌");pinbox.style.display="none";app.style.display="block";charger(false)}
+async function envoyer(){let f=fichier.files[0];if(!f)return alert("Choisis un fichier");if(f.size>3000000)return alert("Fichier trop grand, max 3 Mo");let r=new FileReader();r.onload=async()=>{let{error}=await sb.from("documents").insert({nom:f.name,dossier:dossier.value||"General",type:f.type,contenu:r.result});alert(error?error.message:"Document ajouté ✅");charger(false)};r.readAsDataURL(f)}
+async function charger(c){corbeille=c;liste.innerHTML="<p>Chargement...</p>";let{data,error}=await sb.from("documents").select("*").eq("corbeille",c).order("created_at",{ascending:false});if(error)return liste.innerHTML="<p>"+error.message+"</p>";docs=data;afficher()}
+function icone(d){let n=d.nom.toLowerCase();if(d.type&&d.type.startsWith("image"))return'<div class="icone"><img src="'+d.contenu+'"></div>';if(n.endsWith(".pdf"))return'<div class="icone" style="background:#e11d48">PDF</div>';if(n.endsWith(".doc")||n.endsWith(".docx"))return'<div class="icone" style="background:#2563eb">W</div>';if(n.endsWith(".xls")||n.endsWith(".xlsx"))return'<div class="icone" style="background:#16a34a">X</div>';if(n.endsWith(".ppt")||n.endsWith(".pptx"))return'<div class="icone" style="background:#ea580c">P</div>';return'<div class="icone" style="background:#555">📄</div>'}
+function taille(d){let o=Math.round((d.contenu||"").length*3/4);return o>1048576?(o/1048576).toFixed(1)+" MB":Math.round(o/1024)+" KB"}
+function afficher(){let q=recherche.value.toLowerCase();let l=docs.filter(d=>d.nom.toLowerCase().includes(q));liste.innerHTML=l.length?"":"<p style='color:#999'>Aucun document.</p>";l.forEach(d=>{let date=new Date(d.created_at).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"});let div=document.createElement("div");div.className="ligne";div.innerHTML=icone(d)+'<div class="infos"><div class="nom"></div><div class="detail">'+date+"  "+taille(d)+"  •  "+d.dossier+'</div></div>';div.querySelector(".nom").textContent=d.nom;div.querySelector(".infos").onclick=()=>ouvrir(d);let e=document.createElement("button");e.className="etoile"+(favoris.includes(d.id)?" on":"");e.textContent="★";e.onclick=()=>{favoris=favoris.includes(d.id)?favoris.filter(x=>x!==d.id):[...favoris,d.id];localStorage.setItem("fav",JSON.stringify(favoris));afficher()};let m=document.createElement("button");m.className="points";m.textContent="⋮";m.onclick=()=>menu(d);div.append(e,m);liste.append(div)})}
+function ouvrir(d){let a=document.createElement("a");a.href=d.contenu;a.download=d.nom;a.click()}
+async function menu(d){let choix=prompt(d.nom+"\n\n1 = Ouvrir / Télécharger\n2 = "+(corbeille?"Restaurer":"Mettre à la corbeille")+"\n3 = Renommer"+(corbeille?"\n4 = Supprimer définitivement":""));if(choix=="1")ouvrir(d);else if(choix=="2"){await sb.from("documents").update({corbeille:!corbeille}).eq("id",d.id);charger(corbeille)}else if(choix=="3"){let n=prompt("Nouveau nom :",d.nom);if(n){await sb.from("documents").update({nom:n}).eq("id",d.id);charger(corbeille)}}else if(choix=="4"&&corbeille){await sb.from("documents").delete().eq("id",d.id);charger(true)}}
+</script></body></html>
