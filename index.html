@@ -56,7 +56,7 @@ let e=document.createElement("button");e.className="etoile"+(favoris.includes(d.
 e.onclick=()=>{favoris=favoris.includes(d.id)?favoris.filter(x=>x!==d.id):[...favoris,d.id];localStorage.setItem("fav",JSON.stringify(favoris));afficher()};
 let m=document.createElement("button");m.className="points";m.textContent="⋮";m.onclick=()=>menu(d);
 div.append(e,m);liste.append(div)})}
-function ouvrir(d){let a=document.createElement("a");a.href=d.contenu;a.download=d.nom;a.click()}
+async function ouvrir(d){let b=await(await fetch(d.contenu)).blob();window.open(URL.createObjectURL(b),"_blank")}
 async function menu(d){let choix=prompt(d.nom+"\n\n1 = Ouvrir / Télécharger\n2 = "+(corbeille?"Restaurer":"Mettre à la corbeille")+"\n3 = Renommer"+(corbeille?"\n4 = Supprimer définitivement":""));
 if(choix=="1")ouvrir(d);else if(choix=="2"){await sb.from("documents").update({corbeille:!corbeille}).eq("id",d.id);charger(corbeille)}
 else if(choix=="3"){let n=prompt("Nouveau nom :",d.nom);if(n){await sb.from("documents").update({nom:n}).eq("id",d.id);charger(corbeille)}}
