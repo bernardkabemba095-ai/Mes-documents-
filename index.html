@@ -1,35 +1,65 @@
-<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mes Documents</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>
-body{font-family:sans-serif;background:#121212;color:#fff;margin:0;padding:16px}
-input,button{width:100%;padding:14px;margin:6px 0;border-radius:12px;border:0;box-sizing:border-box;font-size:16px}
-input{background:#222;color:#fff}button{background:#22c55e;color:#fff;font-weight:bold}
-.gris{background:#2a2a2a}.rouge{background:#dc2626}
-.ligne{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #2a2a2a}
-.icone{width:46px;height:56px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:13px;flex-shrink:0;color:#fff;overflow:hidden}
-.icone img{width:100%;height:100%;object-fit:cover}
-.infos{flex:1;min-width:0}.nom{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.detail{color:#999;font-size:13px;margin-top:4px}
-.etoile,.points{background:none;width:auto;padding:8px;font-size:20px;color:#888}
-.etoile.on{color:#facc15}.barre{display:flex;gap:8px}.barre button{flex:1}
-</style></head><body>
-<h2>📁 Mes Documents</h2>
-<div id="pinbox"><h3>🔐 Code secret</h3><p id="pinmsg"></p><input id="pin" type="password" inputmode="numeric" placeholder="Ton code secret"><button onclick="validerPin()">Ouvrir</button></div>
+<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mes documents</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>
+body{font-family:Arial;margin:0;background:#f3f4f6;color:#111}header{background:#2563eb;color:#fff;padding:16px;font-size:22px;font-weight:bold}.carte{background:#fff;margin:16px;padding:20px;border-radius:16px}input,select,button{width:100%;padding:14px;margin:8px 0;border-radius:10px;border:1px solid #ccc;box-sizing:border-box;font-size:16px}button{background:#2563eb;color:#fff;border:0;font-weight:bold}.second{background:#e5e7eb;color:#111}.ligne{display:flex;align-items:center;gap:12px;background:#fff;padding:12px;margin:8px 16px;border-radius:12px}.icone{width:48px;height:48px;border-radius:10px;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:bold;overflow:hidden;flex:none}.icone img{width:100%;height:100%;object-fit:cover}.infos{flex:1;min-width:0}.nom{font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.detail{color:#666;font-size:13px}.etoile,.points{width:auto;background:none;color:#999;font-size:22px;padding:4px;margin:0}.etoile.on{color:#f59e0b}.barre{display:flex;gap:8px;margin:12px 16px}.barre button{margin:0}
+</style></head><body><header>📁 Mes documents</header>
+
+<div id="authbox" class="carte"><h2>Ton compte</h2><p>Chaque personne voit uniquement ses propres documents.</p>
+<input id="email" type="email" placeholder="Email"><input id="mdp" type="password" placeholder="Mot de passe (6 caractères minimum)">
+<button onclick="connexion()">Se connecter</button><button class="second" onclick="inscription()">Créer mon compte</button></div>
+
+<div id="pinbox" class="carte" style="display:none"><h2>🔐 Coffre</h2><p id="pinmsg"></p>
+<input id="pin" type="password" inputmode="numeric" placeholder="Code secret"><button onclick="validerPin()">Ouvrir</button>
+<button class="second" onclick="deconnexion()">Changer de compte</button></div>
+
 <div id="app" style="display:none">
-<input id="recherche" placeholder="🔍 Rechercher un document" oninput="afficher()">
-<div class="barre"><button class="gris" onclick="charger(false)">📂 Documents</button><button class="gris" onclick="charger(true)">🗑️ Corbeille</button></div>
-<input id="dossier" placeholder="Dossier (ex: Travail)"><input id="fichier" type="file">
-<button onclick="envoyer()">➕ Ajouter le document</button>
-<div id="liste"></div>
-<button class="gris" onclick="location.reload()">🔒 Verrouiller</button></div>
+<div class="barre"><button onclick="charger(false)">📁 Mes documents</button><button onclick="charger(true)">🗑️ Corbeille</button><button onclick="deconnexion()">Sortir</button></div>
+<div style="margin:0 16px"><input id="recherche" placeholder="🔎 Rechercher" oninput="afficher()"></div>
+<div class="carte"><select id="dossier"><option>Général</option><option>Cours</option><option>TP</option><option>Identité</option><option>Photos</option><option>Autre</option></select>
+<input id="fichier" type="file"><button onclick="envoyer()">Ajouter le document</button></div>
+<div id="liste"></div></div>
+
 <script>
-const sb=supabase.createClient("https://mncdngszvuxkmgcnbqhs.supabase.co","sb_publishable_wA-lE_KnijyhDIi3wDr0cg_kOxhhGFl");
-let docs=[],corbeille=false,favoris=JSON.parse(localStorage.getItem("fav")||"[]");
-pinmsg.textContent=localStorage.getItem("pin")?"Entre ton code secret.":"Choisis ton code secret (4 chiffres ou plus), puis touche Ouvrir. Retiens-le bien !";
-function validerPin(){let p=localStorage.getItem("pin");if(!p){if(pin.value.length<4)return alert("Code trop court, 4 chiffres minimum");localStorage.setItem("pin",pin.value)}else if(pin.value!==p)return alert("Code secret incorrect ❌");pinbox.style.display="none";app.style.display="block";charger(false)}
-async function envoyer(){let f=fichier.files[0];if(!f)return alert("Choisis un fichier");if(f.size>3000000)return alert("Fichier trop grand, max 3 Mo");let r=new FileReader();r.onload=async()=>{let{error}=await sb.from("documents").insert({nom:f.name,dossier:dossier.value||"General",type:f.type,contenu:r.result});alert(error?error.message:"Document ajouté ✅");charger(false)};r.readAsDataURL(f)}
-async function charger(c){corbeille=c;liste.innerHTML="<p>Chargement...</p>";let{data,error}=await sb.from("documents").select("*").eq("corbeille",c).order("created_at",{ascending:false});if(error)return liste.innerHTML="<p>"+error.message+"</p>";docs=data;afficher()}
-function icone(d){let n=d.nom.toLowerCase();if(d.type&&d.type.startsWith("image"))return'<div class="icone"><img src="'+d.contenu+'"></div>';if(n.endsWith(".pdf"))return'<div class="icone" style="background:#e11d48">PDF</div>';if(n.endsWith(".doc")||n.endsWith(".docx"))return'<div class="icone" style="background:#2563eb">W</div>';if(n.endsWith(".xls")||n.endsWith(".xlsx"))return'<div class="icone" style="background:#16a34a">X</div>';if(n.endsWith(".ppt")||n.endsWith(".pptx"))return'<div class="icone" style="background:#ea580c">P</div>';return'<div class="icone" style="background:#555">📄</div>'}
+const sb=supabase.createClient("https://mncdngszvuxkmgcnbqhs.supabase.co","sb_publishable_wA-lE_KnijyhDIi3wDrOcg_kOxhhGFl");
+let docs=[],corbeille=false,moi=null,favoris=JSON.parse(localStorage.getItem("fav")||"[]");
+function montrerPin(){authbox.style.display="none";app.style.display="none";pinbox.style.display="block";pin.value="";
+pinmsg.textContent=localStorage.getItem("pin_"+moi.id)?"Entre ton code secret.":"Choisis ton code secret (4 chiffres ou plus), puis touche Ouvrir. Retiens-le bien !"}
+async function inscription(){let{data,error}=await sb.auth.signUp({email:email.value.trim(),password:mdp.value});
+if(error)return alert(error.message);if(data.user&&!data.session){let r=await sb.auth.signInWithPassword({email:email.value.trim(),password:mdp.value});if(r.error)return alert("Compte créé, touche Se connecter.");moi=r.data.user}else moi=data.user;montrerPin()}
+async function connexion(){let{data,error}=await sb.auth.signInWithPassword({email:email.value.trim(),password:mdp.value});
+if(error)return alert("Connexion impossible : "+error.message);moi=data.user;montrerPin()}
+async function deconnexion(){await sb.auth.signOut();location.reload()}
+function validerPin(){let cle="pin_"+moi.id,p=localStorage.getItem(cle);
+if(!p){if(pin.value.length<4)return alert("Code trop court, 4 chiffres minimum");localStorage.setItem(cle,pin.value)}
+else if(pin.value!==p)return alert("Code secret incorrect ❌");
+pinbox.style.display="none";app.style.display="block";charger(false)}
+async function envoyer(){let f=fichier.files[0];if(!f)return alert("Choisis un fichier");
+if(f.size>3000000)return alert("Fichier trop grand, max 3 Mo");let r=new FileReader();
+r.onload=async()=>{let{error}=await sb.from("documents").insert({nom:f.name,dossier:dossier.value,type:f.type,contenu:r.result});
+alert(error?error.message:"Document ajouté ✅");charger(false)};r.readAsDataURL(f)}
+async function charger(c){corbeille=c;liste.innerHTML="<p style='margin:16px'>Chargement...</p>";
+let{data,error}=await sb.from("documents").select("*").eq("corbeille",c).order("created_at",{ascending:false});
+if(error)return liste.innerHTML="<p style='margin:16px'>"+error.message+"</p>";docs=data;afficher()}
+function icone(d){let n=d.nom.toLowerCase();
+if(d.type&&d.type.startsWith("image"))return '<div class="icone"><img src="'+d.contenu+'"></div>';
+if(n.endsWith(".pdf"))return '<div class="icone" style="background:#e11d48">PDF</div>';
+if(n.endsWith(".doc")||n.endsWith(".docx"))return '<div class="icone" style="background:#2563eb">W</div>';
+if(n.endsWith(".xls")||n.endsWith(".xlsx"))return '<div class="icone" style="background:#16a34a">X</div>';
+if(n.endsWith(".ppt")||n.endsWith(".pptx"))return '<div class="icone" style="background:#ea580c">P</div>';
+return '<div class="icone" style="background:#555">📄</div>'}
 function taille(d){let o=Math.round((d.contenu||"").length*3/4);return o>1048576?(o/1048576).toFixed(1)+" MB":Math.round(o/1024)+" KB"}
-function afficher(){let q=recherche.value.toLowerCase();let l=docs.filter(d=>d.nom.toLowerCase().includes(q));liste.innerHTML=l.length?"":"<p style='color:#999'>Aucun document.</p>";l.forEach(d=>{let date=new Date(d.created_at).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"});let div=document.createElement("div");div.className="ligne";div.innerHTML=icone(d)+'<div class="infos"><div class="nom"></div><div class="detail">'+date+"  "+taille(d)+"  •  "+d.dossier+'</div></div>';div.querySelector(".nom").textContent=d.nom;div.querySelector(".infos").onclick=()=>ouvrir(d);let e=document.createElement("button");e.className="etoile"+(favoris.includes(d.id)?" on":"");e.textContent="★";e.onclick=()=>{favoris=favoris.includes(d.id)?favoris.filter(x=>x!==d.id):[...favoris,d.id];localStorage.setItem("fav",JSON.stringify(favoris));afficher()};let m=document.createElement("button");m.className="points";m.textContent="⋮";m.onclick=()=>menu(d);div.append(e,m);liste.append(div)})}
+function afficher(){let q=recherche.value.toLowerCase(),l=docs.filter(d=>d.nom.toLowerCase().includes(q));
+liste.innerHTML=l.length?"":"<p style='color:#999;margin:16px'>Aucun document.</p>";
+l.forEach(d=>{let date=new Date(d.created_at).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"});
+let div=document.createElement("div");div.className="ligne";
+div.innerHTML=icone(d)+'<div class="infos"><div class="nom"></div><div class="detail">'+date+" • "+taille(d)+" • "+d.dossier+"</div></div>";
+div.querySelector(".nom").textContent=d.nom;div.querySelector(".infos").onclick=()=>ouvrir(d);
+let e=document.createElement("button");e.className="etoile"+(favoris.includes(d.id)?" on":"");e.textContent="★";
+e.onclick=()=>{favoris=favoris.includes(d.id)?favoris.filter(x=>x!==d.id):[...favoris,d.id];localStorage.setItem("fav",JSON.stringify(favoris));afficher()};
+let m=document.createElement("button");m.className="points";m.textContent="⋮";m.onclick=()=>menu(d);
+div.append(e,m);liste.append(div)})}
 function ouvrir(d){let a=document.createElement("a");a.href=d.contenu;a.download=d.nom;a.click()}
-async function menu(d){let choix=prompt(d.nom+"\n\n1 = Ouvrir / Télécharger\n2 = "+(corbeille?"Restaurer":"Mettre à la corbeille")+"\n3 = Renommer"+(corbeille?"\n4 = Supprimer définitivement":""));if(choix=="1")ouvrir(d);else if(choix=="2"){await sb.from("documents").update({corbeille:!corbeille}).eq("id",d.id);charger(corbeille)}else if(choix=="3"){let n=prompt("Nouveau nom :",d.nom);if(n){await sb.from("documents").update({nom:n}).eq("id",d.id);charger(corbeille)}}else if(choix=="4"&&corbeille){await sb.from("documents").delete().eq("id",d.id);charger(true)}}
+async function menu(d){let choix=prompt(d.nom+"\n\n1 = Ouvrir / Télécharger\n2 = "+(corbeille?"Restaurer":"Mettre à la corbeille")+"\n3 = Renommer"+(corbeille?"\n4 = Supprimer définitivement":""));
+if(choix=="1")ouvrir(d);else if(choix=="2"){await sb.from("documents").update({corbeille:!corbeille}).eq("id",d.id);charger(corbeille)}
+else if(choix=="3"){let n=prompt("Nouveau nom :",d.nom);if(n){await sb.from("documents").update({nom:n}).eq("id",d.id);charger(corbeille)}}
+else if(choix=="4"&&corbeille){await sb.from("documents").delete().eq("id",d.id);charger(true)}}
+sb.auth.getSession().then(({data})=>{if(data.session){moi=data.session.user;montrerPin()}});
 </script></body></html>
