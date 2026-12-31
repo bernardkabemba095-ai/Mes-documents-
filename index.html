@@ -1,15 +1,33 @@
-<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mes Documents</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>body{font-family:sans-serif;background:#111;color:#fff;margin:0;padding:20px}input,button{width:100%;padding:14px;margin:6px 0;border-radius:10px;border:0;box-sizing:border-box}button{background:#22c55e;color:#fff;font-weight:bold}.doc{background:#222;padding:14px;margin:10px 0;border-radius:12px}a{color:#4ade80}.rouge{background:#dc2626}.gris{background:#444}</style></head><body>
-<h1>📁 Mes Documents</h1>
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mes Documents</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>
+body{font-family:sans-serif;background:#121212;color:#fff;margin:0;padding:16px}
+input,button{width:100%;padding:14px;margin:6px 0;border-radius:12px;border:0;box-sizing:border-box;font-size:16px}
+input{background:#222;color:#fff}button{background:#22c55e;color:#fff;font-weight:bold}
+.gris{background:#2a2a2a}.rouge{background:#dc2626}
+.ligne{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #2a2a2a}
+.icone{width:46px;height:56px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:13px;flex-shrink:0;color:#fff;overflow:hidden}
+.icone img{width:100%;height:100%;object-fit:cover}
+.infos{flex:1;min-width:0}.nom{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail{color:#999;font-size:13px;margin-top:4px}
+.etoile,.points{background:none;width:auto;padding:8px;font-size:20px;color:#888}
+.etoile.on{color:#facc15}
+.barre{display:flex;gap:8px}.barre button{flex:1}
+</style></head><body>
+<h2>📁 Mes Documents</h2>
 <div id="auth"><input id="email" type="email" placeholder="Email"><input id="pass" type="password" placeholder="Mot de passe"><button onclick="inscrire()">Créer un compte</button><button class="gris" onclick="connecter()">Se connecter</button><p id="msg"></p></div>
-<div id="app" style="display:none"><p id="qui"></p><input id="dossier" placeholder="Dossier (ex: Travail)"><input id="fichier" type="file"><button onclick="envoyer()">➕ Ajouter le document</button><button class="gris" onclick="charger(false)">📂 Mes documents</button><button class="gris" onclick="charger(true)">🗑️ Corbeille</button><div id="liste"></div><button class="rouge" onclick="sortir()">Se déconnecter</button></div>
+<div id="pinbox" style="display:none"><h3>🔐 Code secret</h3><p id="pinmsg"></p><input id="pin" type="password" inputmode="numeric" placeholder="Ton code secret"><button onclick="validerPin()">Ouvrir</button></div>
+<div id="app" style="display:none">
+<input id="recherche" placeholder="🔍 Rechercher un document" oninput="afficher()">
+<div class="barre"><button class="gris" onclick="charger(false)">📂 Documents</button><button class="gris" onclick="charger(true)">🗑️ Corbeille</button></div>
+<input id="dossier" placeholder="Dossier (ex: Travail)"><input id="fichier" type="file">
+<button onclick="envoyer()">➕ Ajouter le document</button>
+<div id="liste"></div>
+<button class="rouge" onclick="sortir()">Se déconnecter</button></div>
 <script>
 const sb=supabase.createClient("https://mncdngszvuxkmgcnbqhs.supabase.co","sb_publishable_wA-lE_KnijyhDIi3wDr0cg_kOxhhGFl");
-let corbeille=false;
+let docs=[],corbeille=false,favoris=JSON.parse(localStorage.getItem("fav")||"[]");
 async function inscrire(){let{error}=await sb.auth.signUp({email:email.value,password:pass.value});msg.textContent=error?error.message:"Compte créé, connecte-toi."}
 async function connecter(){let{error}=await sb.auth.signInWithPassword({email:email.value,password:pass.value});if(error)msg.textContent=error.message;else montrer()}
 async function sortir(){await sb.auth.signOut();location.reload()}
-async function montrer(){let{data}=await sb.auth.getUser();if(!data.user)return;auth.style.display="none";app.style.display="block";qui.textContent="Connecté : "+data.user.email;charger(false)}
-async function envoyer(){let f=fichier.files[0];if(!f)return alert("Choisis un fichier");if(f.size>3000000)return alert("Fichier trop grand, max 3 Mo");let r=new FileReader();r.onload=async()=>{let{error}=await sb.from("documents").insert({nom:f.name,dossier:dossier.value||"General",type:f.type,contenu:r.result});alert(error?error.message:"Document ajouté ✅");charger(false)};r.readAsDataURL(f)}
-async function charger(c){corbeille=c;let{data,error}=await sb.from("documents").select("*").eq("corbeille",c).order("created_at",{ascending:false});if(error)return alert(error.message);liste.innerHTML=data.length?"":"<p>Aucun document.</p>";data.forEach(d=>{let div=document.createElement("div");div.className="doc";div.innerHTML="<b></b><br><small></small><br>";div.querySelector("b").textContent=d.nom;div.querySelector("small").textContent=d.dossier;let a=document.createElement("a");a.href=d.contenu;a.download=d.nom;a.textContent="⬇️ Télécharger / Ouvrir";div.append(a);let b=document.createElement("button");b.className=c?"gris":"rouge";b.textContent=c?"♻️ Restaurer":"🗑️ Mettre à la corbeille";b.onclick=async()=>{await sb.from("documents").update({corbeille:!c}).eq("id",d.id);charger(c)};div.append(b);if(c){let x=document.createElement("button");x.className="rouge";x.textContent="Supprimer définitivement";x.onclick=async()=>{await sb.from("documents").delete().eq("id",d.id);charger(true)};div.append(x)}liste.append(div)})}
-montrer();
-</script></body></html>
+async function montrer(){let{data}=await sb.auth.getUser();if(!data.user)return;auth.style.display="none";pinbox.style.display="block";pinmsg.textContent=localStorage.getItem("pin")?"Entre ton code secret.":"Choisis ton code secret (4 chiffres ou plus), puis touche Ouvrir."}
+function validerPin(){let p=localStorage.getItem("pin");if(!p){if(pin.value.length<4)return alert("Code trop court");localStorage.setItem("pin",pin.value)}else if(pin.value!==p)return alert("Code secret incorrect ❌");pinbox.style.display="none";app.style.display="block";charger(false)}
+async function envoyer(){let f=fichier.files[0];if(!
